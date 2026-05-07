@@ -76,11 +76,44 @@ def spacing(t=0, r=0, b=0, l=0, unit="px", linked=False):
             "left": str(l), "isLinked": linked}
 
 
-def typography(family="Jost", size=16, weight="500", line_height=None, letter_spacing=None):
+def responsive_font_sizes(size, tablet=None, mobile=None):
+    """Conservative font-size defaults for Elementor tablet/mobile controls."""
+    if tablet is None:
+        if size >= 44:
+            tablet = 40
+        elif size >= 34:
+            tablet = 32
+        elif size >= 28:
+            tablet = 26
+        elif size >= 22:
+            tablet = 21
+        else:
+            tablet = size
+    if mobile is None:
+        if size >= 44:
+            mobile = 32
+        elif size >= 34:
+            mobile = 28
+        elif size >= 28:
+            mobile = 24
+        elif size >= 22:
+            mobile = 20
+        elif size >= 18:
+            mobile = 17
+        else:
+            mobile = size
+    return tablet, mobile
+
+
+def typography(family="Jost", size=16, weight="500", line_height=None,
+               letter_spacing=None, tablet_size=None, mobile_size=None):
+    tablet_size, mobile_size = responsive_font_sizes(size, tablet_size, mobile_size)
     s = {
         "typography_typography": "custom",
         "typography_font_family": family,
         "typography_font_size": px(size),
+        "typography_font_size_tablet": px(tablet_size),
+        "typography_font_size_mobile": px(mobile_size),
         "typography_font_weight": weight,
     }
     if line_height:
@@ -93,13 +126,16 @@ def typography(family="Jost", size=16, weight="500", line_height=None, letter_sp
 # ---------- widgets ----------
 
 def heading(text, tag="h2", size=36, weight="600", color=None, align=None,
-            family="Jost", line_height=1.3, margin_bottom=14, extra=None):
+            family="Jost", line_height=1.3, margin_bottom=14,
+            tablet_size=None, mobile_size=None, extra=None):
     s = {
         "title": text,
         "header_size": tag,
         "title_color": color or BRAND["heading"],
-        **typography(family, size, weight, line_height),
+        **typography(family, size, weight, line_height,
+                     tablet_size=tablet_size, mobile_size=mobile_size),
         "_margin": spacing(b=margin_bottom),
+        "_margin_mobile": spacing(b=max(8, min(margin_bottom, 16))),
     }
     if align:
         s["align"] = align
@@ -114,21 +150,27 @@ def eyebrow(text, align="left", color=None):
         "header_size": "div",
         "title_color": color or BRAND["navy"],
         "align": align,
+        "align_mobile": "center" if align == "center" else "left",
         **typography("Jost", 14, "700"),
         "typography_letter_spacing": px(2),
         "_margin": spacing(b=14),
+        "_margin_mobile": spacing(b=10),
     })
 
 
-def paragraph(html, color=None, size=16, line_height=1.7, align=None, margin_bottom=16):
+def paragraph(html, color=None, size=16, line_height=1.7, align=None, margin_bottom=16,
+              tablet_size=None, mobile_size=None):
     s = {
         "editor": f"<p>{html}</p>",
         "text_color": color or BRAND["text"],
-        **typography("Open Sans", size, "400", line_height),
+        **typography("Open Sans", size, "400", line_height,
+                     tablet_size=tablet_size, mobile_size=mobile_size),
         "_margin": spacing(b=margin_bottom),
+        "_margin_mobile": spacing(b=max(8, min(margin_bottom, 14))),
     }
     if align:
         s["align"] = align
+        s["align_mobile"] = align
     return widget("text-editor", s)
 
 
@@ -147,11 +189,13 @@ def button(text, href, variant="primary", size="md", extra=None):
         "border_color": border_color,
         "border_radius": {"unit": "px", "top": "50", "right": "50", "bottom": "50", "left": "50", "isLinked": True},
         "text_padding": spacing(14, 28, 14, 28) if size == "md" else spacing(16, 32, 16, 32),
+        "text_padding_mobile": spacing(13, 20, 13, 20),
         **typography("Jost", 15 if size == "md" else 16, "600"),
-        "typography_letter_spacing": px(-0.2),
+        "typography_letter_spacing": px(0),
         "hover_animation": "float",
         "button_background_hover_color": BRAND["heading"] if variant == "primary" else BRAND["navy"],
         "button_hover_color": "#FFFFFF",
+        "align_mobile": "center",
     }
     if extra:
         s.update(extra)
@@ -174,6 +218,7 @@ def image(src, alt="", width=None, radius=12, shadow=True, extra=None):
         })
     if width:
         s["width"] = px(width)
+        s["width_mobile"] = {"unit": "%", "size": 100, "sizes": []}
     if extra:
         s.update(extra)
     return widget("image", s)
@@ -209,6 +254,38 @@ def spacer(h=40):
     return widget("spacer", {"space": px(h)})
 
 
+def chip(text, bg="#FFFFFF"):
+    return widget("button", {
+        "text": text,
+        "link": {"url": "", "is_external": "", "nofollow": ""},
+        "button_type": "",
+        "size": "sm",
+        "align": "left",
+        "background_color": bg,
+        "button_text_color": BRAND["heading"],
+        "border_border": "solid",
+        "border_width": spacing(1, 1, 1, 1, linked=True),
+        "border_color": BRAND["line"],
+        "border_radius": {"unit": "px", "top": "50", "right": "50", "bottom": "50", "left": "50", "isLinked": True},
+        "text_padding": spacing(6, 14, 6, 14),
+        "text_padding_mobile": spacing(6, 12, 6, 12),
+        **typography("Jost", 14, "600"),
+        "typography_letter_spacing": px(0),
+    })
+
+
+def chip_list(items, bg="#FFFFFF"):
+    return container(settings={
+        "content_width": "full",
+        "flex_direction": "row",
+        "flex_wrap": "wrap",
+        "flex_align_items": "flex-start",
+        "flex_gap": {"unit": "px", "size": 8, "column": "8", "row": "8"},
+        "flex_gap_mobile": {"unit": "px", "size": 8, "column": "8", "row": "8"},
+        "_margin": spacing(t=4, b=20),
+    }, inner=True, children=[chip(item, bg=bg) for item in items])
+
+
 # ---------- container settings presets ----------
 
 SECTION = lambda bg=BRAND["bg"], pad_y=80, **kw: {
@@ -216,6 +293,8 @@ SECTION = lambda bg=BRAND["bg"], pad_y=80, **kw: {
     "flex_direction": "column",
     "flex_gap": {"unit": "px", "size": 0, "column": "0", "row": "0"},
     "padding": spacing(pad_y, 0, pad_y, 0),
+    "padding_tablet": spacing(max(48, int(pad_y * 0.75)), 24, max(48, int(pad_y * 0.75)), 24),
+    "padding_mobile": spacing(max(36, int(pad_y * 0.5)), 18, max(36, int(pad_y * 0.5)), 18),
     "background_background": "classic",
     "background_color": bg,
     **kw,
@@ -224,8 +303,12 @@ SECTION = lambda bg=BRAND["bg"], pad_y=80, **kw: {
 ROW = lambda gap=40, align="center", **kw: {
     "content_width": "full",
     "flex_direction": "row",
+    "flex_direction_mobile": "column",
     "flex_align_items": align,
+    "flex_align_items_mobile": "stretch",
     "flex_gap": {"unit": "px", "size": gap, "column": str(gap), "row": str(gap)},
+    "flex_gap_tablet": {"unit": "px", "size": max(24, int(gap * 0.75)), "column": str(max(24, int(gap * 0.75))), "row": str(max(24, int(gap * 0.75)))},
+    "flex_gap_mobile": {"unit": "px", "size": max(18, int(gap * 0.5)), "column": str(max(18, int(gap * 0.5))), "row": str(max(18, int(gap * 0.5)))},
     **kw,
 }
 
@@ -233,7 +316,9 @@ COLUMN = lambda width=50, gap=16, **kw: {
     "content_width": "full",
     "flex_direction": "column",
     "width": {"unit": "%", "size": width, "sizes": []},
+    "width_mobile": {"unit": "%", "size": 100, "sizes": []},
     "flex_gap": {"unit": "px", "size": gap, "column": str(gap), "row": str(gap)},
+    "flex_gap_mobile": {"unit": "px", "size": max(10, int(gap * 0.75)), "column": str(max(10, int(gap * 0.75))), "row": str(max(10, int(gap * 0.75)))},
     **kw,
 }
 
@@ -243,15 +328,21 @@ GRID = lambda cols=3, gap=24, **kw: {
     "flex_direction": "row",
     "flex_wrap": "wrap",
     "flex_gap": {"unit": "px", "size": gap, "column": str(gap), "row": str(gap)},
+    "flex_gap_tablet": {"unit": "px", "size": max(18, int(gap * 0.8)), "column": str(max(18, int(gap * 0.8))), "row": str(max(18, int(gap * 0.8)))},
+    "flex_gap_mobile": {"unit": "px", "size": max(14, int(gap * 0.65)), "column": str(max(14, int(gap * 0.65))), "row": str(max(14, int(gap * 0.65)))},
     **kw,
 }
 
-CARD = lambda bg="#FFFFFF", pad=24, radius=12, **kw: {
+CARD = lambda bg="#FFFFFF", pad=24, radius=12, width=32, **kw: {
     "content_width": "full",
     "flex_direction": "column",
-    "width": {"unit": "%", "size": 32, "sizes": []},
+    "width": {"unit": "%", "size": width, "sizes": []},
+    "width_tablet": {"unit": "%", "size": 48, "sizes": []},
+    "width_mobile": {"unit": "%", "size": 100, "sizes": []},
     "flex_grow": 1,
     "padding": spacing(pad, pad, pad, pad, linked=True),
+    "padding_mobile": spacing(max(18, int(pad * 0.75)), max(18, int(pad * 0.75)),
+                              max(18, int(pad * 0.75)), max(18, int(pad * 0.75)), linked=True),
     "background_background": "classic",
     "background_color": bg,
     "border_border": "solid",
@@ -379,7 +470,10 @@ def stat_item(big, small, label, with_left_border=True):
         "flex_direction": "column",
         "flex_align_items": "center",
         "width": {"unit": "%", "size": 25, "sizes": []},
+        "width_tablet": {"unit": "%", "size": 50, "sizes": []},
+        "width_mobile": {"unit": "%", "size": 100, "sizes": []},
         "padding": spacing(32, 24, 32, 24),
+        "padding_mobile": spacing(24, 18, 24, 18),
     }
     if with_left_border:
         settings["border_border"] = "solid"
@@ -417,6 +511,8 @@ def range_card(title, blurb, img_key, anchor):
         "content_width": "full",
         "flex_direction": "column",
         "width": {"unit": "%", "size": 32, "sizes": []},
+        "width_tablet": {"unit": "%", "size": 48, "sizes": []},
+        "width_mobile": {"unit": "%", "size": 100, "sizes": []},
         "flex_grow": 1,
         "background_background": "classic",
         "background_color": "#FFFFFF",
@@ -433,10 +529,11 @@ def range_card(title, blurb, img_key, anchor):
             "image_size": "full",
         }),
         container(settings={
-            "content_width": "full",
-            "flex_direction": "column",
-            "padding": spacing(24, 24, 24, 24, linked=True),
-            "flex_gap": {"unit": "px", "size": 10, "column": "10", "row": "10"},
+                "content_width": "full",
+                "flex_direction": "column",
+                "padding": spacing(24, 24, 24, 24, linked=True),
+                "padding_mobile": spacing(20, 18, 20, 18, linked=True),
+                "flex_gap": {"unit": "px", "size": 10, "column": "10", "row": "10"},
         }, inner=True, children=[
             heading(title, tag="h3", size=22, weight="600", color=BRAND["heading"], margin_bottom=4),
             paragraph(blurb, size=15, line_height=1.6, margin_bottom=12),
@@ -449,6 +546,7 @@ def range_card(title, blurb, img_key, anchor):
                 "button_text_color": BRAND["navy"],
                 "border_border": "none",
                 "text_padding": spacing(0, 0, 0, 0),
+                "text_padding_mobile": spacing(0, 0, 0, 0),
                 **typography("Jost", 14, "700"),
                 "typography_letter_spacing": px(1),
                 "text_transform": "uppercase",
@@ -463,11 +561,14 @@ def range_cta_card():
         "content_width": "full",
         "flex_direction": "column",
         "width": {"unit": "%", "size": 32, "sizes": []},
+        "width_tablet": {"unit": "%", "size": 48, "sizes": []},
+        "width_mobile": {"unit": "%", "size": 100, "sizes": []},
         "flex_grow": 1,
         "background_background": "classic",
         "background_color": BRAND["navy"],
         "border_radius": {"unit": "px", "top": "12", "right": "12", "bottom": "12", "left": "12", "isLinked": True},
         "padding": spacing(32, 32, 32, 32, linked=True),
+        "padding_mobile": spacing(24, 20, 24, 20),
         "flex_justify_content": "center",
         "flex_gap": {"unit": "px", "size": 12, "column": "12", "row": "12"},
     }, children=[
@@ -584,6 +685,7 @@ def product_section(anchor, eyebrow_text, title, lead, spec_blocks, chips, img_k
                 "border_width": spacing(0, 0, 0, 3),
                 "border_color": BRAND["navy"],
                 "padding": spacing(0, 0, 0, 20),
+                "padding_mobile": spacing(0, 0, 0, 16),
                 "_margin": spacing(b=20),
             }, inner=True, children=[
                 heading(h, tag="h4", size=18, weight="600",
@@ -592,22 +694,12 @@ def product_section(anchor, eyebrow_text, title, lead, spec_blocks, chips, img_k
             ])
         )
 
-    # Chips
-    chip_html = '<ul style="list-style:none;padding:0;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:8px;">'
-    for c in chips:
-        chip_html += (
-            f'<li style="background:#fff;border:1px solid {BRAND["line"]};'
-            f'color:{BRAND["heading"]};padding:6px 14px;border-radius:50rem;'
-            f'font-family:Jost,sans-serif;font-size:14px;font-weight:600;">{c}</li>'
-        )
-    chip_html += '</ul>'
-
     copy_col = container(settings=COLUMN(width=50, gap=14), children=[
         eyebrow(eyebrow_text),
         heading(title, tag="h2", size=36, weight="600", line_height=1.25, margin_bottom=12),
         paragraph(lead, size=16, line_height=1.75, margin_bottom=8),
         *spec_children,
-        widget("html", {"html": chip_html}),
+        chip_list(chips, bg="#FFFFFF" if alt_bg else BRAND["bg_alt"]),
         button(f"Quote {title.split('Double Glazed ')[-1]}", QUOTE_URL, variant="primary"),
     ])
 
@@ -715,8 +807,11 @@ def process_step(num, title, text):
         "content_width": "full",
         "flex_direction": "column",
         "width": {"unit": "%", "size": 24, "sizes": []},
+        "width_tablet": {"unit": "%", "size": 48, "sizes": []},
+        "width_mobile": {"unit": "%", "size": 100, "sizes": []},
         "flex_grow": 1,
         "padding": spacing(28, 28, 28, 28, linked=True),
+        "padding_mobile": spacing(22, 20, 22, 20, linked=True),
         "background_background": "classic",
         "background_color": "rgba(255,255,255,0.06)",
         "border_border": "solid",
@@ -787,6 +882,8 @@ faq_section = container(
             "content_width": "boxed",
             "flex_direction": "column",
             "width": {"unit": "%", "size": 80, "sizes": []},
+            "width_tablet": {"unit": "%", "size": 92, "sizes": []},
+            "width_mobile": {"unit": "%", "size": 100, "sizes": []},
             "flex_gap": {"unit": "px", "size": 0, "column": "0", "row": "0"},
         }, children=[
             widget("toggle", {
@@ -816,6 +913,8 @@ cta_section = container(
         "content_width": "boxed",
         "flex_direction": "column",
         "padding": spacing(72, 0, 72, 0),
+        "padding_tablet": spacing(56, 24, 56, 24),
+        "padding_mobile": spacing(44, 18, 44, 18),
         "background_background": "gradient",
         "background_color": BRAND["navy"],
         "background_color_b": BRAND["heading"],
